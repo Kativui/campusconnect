@@ -1,16 +1,16 @@
 const token = localStorage.getItem('token');
 if (!token) window.location.href = 'index.html';
 
-const unitInput = document.getElementById('unitInput');
-const openBtn = document.getElementById('openBtn');
-const boardMessage = document.getElementById('boardMessage');
-const board = document.getElementById('board');
-const boardTitle = document.getElementById('boardTitle');
 const questionBody = document.getElementById('questionBody');
+const questionUnit = document.getElementById('questionUnit');
 const askBtn = document.getElementById('askBtn');
+const askMessage = document.getElementById('askMessage');
+const filterUnit = document.getElementById('filterUnit');
+const filterBtn = document.getElementById('filterBtn');
+const clearBtn = document.getElementById('clearBtn');
 const thread = document.getElementById('thread');
 
-let currentUnit = '';
+let currentFilter = '';
 
 function escapeHtml(text) {
   const div = document.createElement('div');
@@ -48,12 +48,12 @@ async function api(method, path, body) {
   return { ok: response.ok, data: await response.json() };
 }
 
-async function loadBoard() {
-  const result = await api('GET', '/api/messages?unit=' + encodeURIComponent(currentUnit));
+async function loadFeed() {
+  const path = '/api/messages' + (currentFilter ? '?unit=' + encodeURIComponent(currentFilter) : '');
+  const result = await api('GET', path);
   if (!result) return;
   if (!result.ok) {
-    boardMessage.textContent = result.data.error;
-    boardMessage.className = 'error';
+    thread.innerHTML = '<p class="error">' + escapeHtml(result.data.error) + '</p>';
     return;
   }
 
@@ -66,6 +66,7 @@ async function loadBoard() {
   }
 
   thread.innerHTML = questions.map(q => {
+    const unitName = q.unit_code === 'GENERAL' ? 'General' : q.unit_code;
     const replies = messages.filter(m => m.parent_id === q.id).map(r =>
       `<div class="reply">
         <p>${escapeHtml(r.body)}</p>
@@ -74,43 +75,53 @@ async function loadBoard() {
     ).join('');
 
     return `<article class="announcement">
+      <span class="tag club">${escapeHtml(unitName)}</span>
       <h3>${escapeHtml(q.body)}</h3>
       <small>${senderLabel(q)} · ${formatDate(q.created_at)}</small>
       <div class="replies">${replies}</div>
       <div class="reply-box">
-        <input type="text" class="reply-input" placeholder="Write a reply">
+        <input type="text" class="reply-input" placeholder="Write an answer">
         <button class="reply-btn" data-id="${q.id}">Reply</button>
       </div>
     </article>`;
   }).join('');
 }
 
-openBtn.addEventListener('click', function () {
-  const unit = unitInput.value.trim().toUpperCase();
-  if (unit === '') {
-    boardMessage.textContent = 'Enter a unit code.';
-    boardMessage.className = 'error';
-    return;
-  }
-  currentUnit = unit;
-  boardMessage.textContent = '';
-  boardTitle.textContent = 'Board: ' + unit;
-  board.style.display = 'block';
-  loadBoard();
-});
-
 askBtn.addEventListener('click', async function () {
   const body = questionBody.value.trim();
-  if (body === '') return;
-
-  const result = await api('POST', '/api/messages', { unit_code: currentUnit, body });
-  if (!result) return;
-  if (!result.ok) {
-    alert(result.data.error);
+  if (body === '') {
+    askMessage.textContent = 'Type your question first.';
+    askMessage.className = 'error';
     return;
   }
+
+  const result = await api('POST', '/api/messages', {
+    unit_code: questionUnit.value.trim(),
+    body
+  });
+  if (!result) return;
+  if (!result.ok) {
+    askMessage.textContent = result.data.error;
+    askMessage.className = 'error';
+    return;
+  }
+
+  askMessage.textContent = 'Question posted.';
+  askMessage.className = 'success';
   questionBody.value = '';
-  loadBoard();
+  questionUnit.value = '';
+  loadFeed();
+});
+
+filterBtn.addEventListener('click', function () {
+  currentFilter = filterUnit.value.trim().toUpperCase();
+  loadFeed();
+});
+
+clearBtn.addEventListener('click', function () {
+  currentFilter = '';
+  filterUnit.value = '';
+  loadFeed();
 });
 
 thread.addEventListener('click', async function (e) {
@@ -122,7 +133,6 @@ thread.addEventListener('click', async function (e) {
   if (body === '') return;
 
   const result = await api('POST', '/api/messages', {
-    unit_code: currentUnit,
     body,
     parent_id: Number(btn.dataset.id)
   });
@@ -131,5 +141,7 @@ thread.addEventListener('click', async function (e) {
     alert(result.data.error);
     return;
   }
-  loadBoard();
+  loadFeed();
 });
+
+loadFeed();

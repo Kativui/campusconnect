@@ -198,20 +198,28 @@ app.post('/api/announcements', requireAuth, requirePoster, async (req, res) => {
 });
 app.get('/api/messages', requireAuth, async (req, res) => {
   const unit = (req.query.unit || '').trim().toUpperCase();
-  if (!unit) {
-    return res.status(400).json({ error: 'Enter a unit code.' });
-  }
+  const columns = `m.id, m.unit_code, m.body, m.parent_id, m.created_at,
+                   u.name AS sender, u.role AS sender_role`;
   try {
-    const [rows] = await db.query(
-      `SELECT m.id, m.unit_code, m.body, m.parent_id, m.created_at,
-              u.name AS sender, u.role AS sender_role
-       FROM messages m
-       JOIN users u ON u.id = m.sender_id
-       WHERE m.unit_code = ?
-       ORDER BY m.created_at ASC`,
-      [unit]
-    );
-    res.json(rows);
+    const [questions] = unit
+      ? await db.query(
+          `SELECT ${columns} FROM messages m JOIN users u ON u.id = m.sender_id
+           WHERE m.parent_id IS NULL AND m.unit_code = ?
+           ORDER BY m.created_at DESC LIMIT 50`, [unit])
+      : await db.query(
+          `SELECT ${columns} FROM messages m JOIN users u ON u.id = m.sender_id
+           WHERE m.parent_id IS NULL
+           ORDER BY m.created_at DESC LIMIT 50`);
+
+    let replies = [];
+    if (questions.length > 0) {
+      [replies] = await db.query(
+        `SELECT ${columns} FROM messages m JOIN users u ON u.id = m.sender_id
+         WHERE m.parent_id IN (?) ORDER BY m.created_at ASC`,
+        [questions.map(q => q.id)]
+      );
+    }
+    res.json([...questions, ...replies]);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });
@@ -219,12 +227,12 @@ app.get('/api/messages', requireAuth, async (req, res) => {
 });
 
 app.post('/api/messages', requireAuth, async (req, res) => {
-  const unit = (req.body.unit_code || '').trim().toUpperCase();
   const body = (req.body.body || '').trim();
   const parentId = req.body.parent_id || null;
+  let unit = (req.body.unit_code || '').trim().toUpperCase().slice(0, 30) || 'GENERAL';
 
-  if (!unit || !body) {
-    return res.status(400).json({ error: 'Enter a unit code and a message.' });
+  if (!body) {
+    return res.status(400).json({ error: 'Enter a message.' });
   }
   if (body.length > 1000) {
     return res.status(400).json({ error: 'Keep messages under 1000 characters.' });
@@ -233,12 +241,13 @@ app.post('/api/messages', requireAuth, async (req, res) => {
   try {
     if (parentId) {
       const [parents] = await db.query(
-        'SELECT id FROM messages WHERE id = ? AND unit_code = ? AND parent_id IS NULL',
-        [parentId, unit]
+        'SELECT unit_code FROM messages WHERE id = ? AND parent_id IS NULL',
+        [parentId]
       );
       if (parents.length === 0) {
-        return res.status(400).json({ error: 'That question was not found in this unit.' });
+        return res.status(400).json({ error: 'That question was not found.' });
       }
+      unit = parents[0].unit_code;
     }
     await db.query(
       'INSERT INTO messages (unit_code, body, sender_id, parent_id) VALUES (?, ?, ?, ?)',

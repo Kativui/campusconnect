@@ -486,3 +486,25 @@ body:not(.logged-in) nav a {
   color: white;
   cursor: pointer;
 }
+.password-wrap {
+  position: relative;
+}
+.password-wrap input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 64px;
+}
+.password-wrap .show-pass {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  color: #1F3864;
+  font-size: 0.85rem;
+  cursor: pointer;
+}

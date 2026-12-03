@@ -26,22 +26,22 @@
 
 <main class="page">
   <h2 class="page-title">Community</h2>
-  <p class="page-subtitle">Ask and answer questions about your units. Enter a unit code to open its board.</p>
+  <p class="page-subtitle">Ask anything. Any student can answer.</p>
+
+  <div class="login-box">
+    <textarea id="questionBody" placeholder="What would you like to ask?" rows="3"></textarea>
+    <input type="text" id="questionUnit" placeholder="Unit code (optional), e.g. BEC B101">
+    <button id="askBtn">Ask</button>
+    <p id="askMessage"></p>
+  </div>
 
   <div class="filters">
-    <input type="text" id="unitInput" placeholder="Unit code, e.g. BEC B101">
-    <button id="openBtn">Open board</button>
+    <input type="text" id="filterUnit" placeholder="Filter by unit code">
+    <button id="filterBtn">Filter</button>
+    <button id="clearBtn">Show all</button>
   </div>
-  <p id="boardMessage"></p>
 
-  <div id="board" style="display:none">
-    <h3 id="boardTitle"></h3>
-    <div class="login-box">
-      <textarea id="questionBody" placeholder="Ask a question about this unit" rows="3"></textarea>
-      <button id="askBtn">Ask</button>
-    </div>
-    <div id="thread"></div>
-  </div>
+  <div id="thread"></div>
 </main>
   <script src="community.js"></script>
 </body>
